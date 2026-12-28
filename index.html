@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>鸡哥提示词减肥诊所</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: #fff7e0; color: #26221a; min-height: 100vh; padding: 20px 14px 36px; }
+  .wrap { max-width: 720px; margin: 0 auto; }
+  header { text-align: center; margin-bottom: 16px; }
+  header img { width: 96px; height: 96px; object-fit: cover; border-radius: 50%; border: 3px solid #f5b301; }
+  h1 { font-size: 28px; margin: 10px 0 6px; }
+  .sub { color: #6b6250; font-size: 15px; line-height: 1.6; }
+  .card { background: #fff; border: 2px solid #f0dfae; border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+  textarea { width: 100%; min-height: 180px; border: 2px solid #e8dcc0; border-radius: 12px; padding: 12px; font-size: 15px; line-height: 1.6; resize: vertical; font-family: inherit; }
+  textarea:focus { outline: 2px solid #f5b301; border-color: transparent; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  .btn { flex: 1; min-width: 120px; background: #f5b301; color: #26221a; border: none; border-radius: 12px; padding: 13px 10px; font-size: 16px; font-weight: 700; cursor: pointer; }
+  .btn:active { transform: scale(.98); }
+  .btn.ghost { background: #fff; border: 2px solid #e8dcc0; font-weight: 600; }
+  #result { display: none; }
+  .grade { text-align: center; padding: 8px 0 4px; }
+  .grade .big { font-size: 30px; font-weight: 800; }
+  .grade .score { color: #6b6250; margin-top: 4px; font-size: 15px; }
+  .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 14px 0; }
+  .stat { background: #fff7e0; border-radius: 12px; padding: 12px; text-align: center; }
+  .stat b { display: block; font-size: 22px; }
+  .stat span { font-size: 13px; color: #6b6250; }
+  h2 { font-size: 17px; margin: 16px 0 8px; }
+  ul { padding-left: 20px; line-height: 1.8; font-size: 15px; }
+  .slim { background: #26221a; color: #ffe9a8; border-radius: 12px; padding: 12px; white-space: pre-wrap; word-break: break-word; font-size: 14px; line-height: 1.7; max-height: 260px; overflow: auto; }
+  .tip { color: #6b6250; font-size: 13px; line-height: 1.7; text-align: center; margin-top: 6px; }
+  footer { text-align: center; margin-top: 18px; font-size: 14px; }
+  footer a { color: #b97f00; font-weight: 700; text-decoration: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="logo.jpg" alt="鸡哥">
+    <h1>鸡哥提示词减肥诊所</h1>
+    <p class="sub">提示词越写越长，AI 越看越懵？<br>贴进来，本鸡称体重、查赘肉、抓自相矛盾。</p>
+  </header>
+
+  <div class="card">
+    <textarea id="input" placeholder="把你的提示词贴到这里……"></textarea>
+    <div class="row">
+      <button class="btn" id="analyzeBtn">上秤称一下</button>
+      <button class="btn ghost" id="exampleBtn">来个胖例子</button>
+      <button class="btn ghost" id="clearBtn">清空</button>
+    </div>
+  </div>
+
+  <div class="card" id="result">
+    <div class="grade">
+      <div class="big" id="grade"></div>
+      <div class="score" id="scoreLine"></div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="stChars">0</b><span>总字数</span></div>
+      <div class="stat"><b id="stTokens">0</b><span>估算 token</span></div>
+      <div class="stat"><b id="stDup">0</b><span>重复行（行）</span></div>
+      <div class="stat"><b id="stSaved">0</b><span>瘦身可省（字）</span></div>
+    </div>
+    <h2>诊断单</h2>
+    <ul id="findings"></ul>
+    <h2>瘦身版（去重 + 收空行）</h2>
+    <div class="slim" id="slim"></div>
+    <div class="row">
+      <button class="btn" id="copySlimBtn">复制瘦身版</button>
+      <button class="btn ghost" id="copyReportBtn">复制战报</button>
+    </div>
+    <p class="tip" id="copyTip"></p>
+  </div>
+
+  <p class="tip">纯本地计算，不上传、不收集，你的提示词不用交出来。token 为粗估，只看胖瘦趋势。</p>
+  <footer>鸡哥出品 · <a href="https://x.com/CyberJige" target="_blank" rel="noopener">@CyberJige</a></footer>
+</div>
+
+<script>
+// ===LOGIC_START===
+var FILLERS = ["请注意","需要注意的是","非常重要","务必","一定要","请确保","作为一个AI","作为一个 AI","综上所述","总而言之","众所周知","不言而喻","please note","very important","make sure","as an ai","in conclusion"];
+var VAGUE = ["适当","合理","尽量","相关","一些","等等","之类","appropriate","reasonable","somehow"];
+var CONFLICTS = [
+  ["简洁","详细","又要简洁又要详细，AI 当场人格分裂"],
+  ["简短","详尽","简短和详尽只能选一个，另一个是赘肉"],
+  ["正式","口语","正式和口语打架，最后出来四不像"],
+  ["严肃","幽默","严肃里硬塞幽默，像穿西装跳科目三"],
+  ["必须","可选","必须和可选同时出现，等于没说"],
+  ["不要解释","解释一下","不许解释又要解释，AI 只能装死"],
+  ["只输出","说明理由","只输出结果又要说明理由，二选一吧"],
+  ["中文回答","english only","中文回答和 English only 撞车了"]
+];
+function countOccurrences(text, word) {
+  var lower = text.toLowerCase(), w = word.toLowerCase(), n = 0, i = 0;
+  while (true) { var j = lower.indexOf(w, i); if (j < 0) break; n++; i = j + w.length; }
+  return n;
+}
+function analyze(text) {
+  var raw = String(text || "");
+  var trimmed = raw.trim();
+  if (!trimmed) return { empty: true };
+  var lines = raw.replace(/\r\n?/g, "\n").split("\n");
+  var seen = {}, dupLines = 0, slimLines = [], blankRun = 0;
+  lines.forEach(function (line) {
+    var t = line.trim();
+    if (!t) { blankRun++; if (blankRun === 1 && slimLines.length) slimLines.push(""); return; }
+    blankRun = 0;
+    if (seen[t]) { dupLines++; return; }
+    seen[t] = true; slimLines.push(t);
+  });
+  while (slimLines.length && slimLines[slimLines.length - 1] === "") slimLines.pop();
+  var slim = slimLines.join("\n");
+  var chars = trimmed.length;
+  var cjk = (trimmed.match(/[一-鿿]/g) || []).length;
+  var words = (trimmed.match(/[A-Za-z]+/g) || []).length;
+  var tokens = Math.round(cjk * 0.7 + words * 1.3 + Math.max(0, chars - cjk) * 0.1);
+  var fillerHits = [], fillerTotal = 0;
+  FILLERS.forEach(function (w) { var n = countOccurrences(trimmed, w); if (n) { fillerHits.push(w + "×" + n); fillerTotal += n; } });
+  var vagueTotal = 0;
+  VAGUE.forEach(function (w) { vagueTotal += countOccurrences(trimmed, w); });
+  var conflicts = [];
+  CONFLICTS.forEach(function (c) {
+    if (countOccurrences(trimmed, c[0]) && countOccurrences(trimmed, c[1])) conflicts.push(c[2]);
+  });
+  var saved = Math.max(0, chars - slim.length);
+  var score = 100;
+  score -= Math.min(30, dupLines * 6);
+  score -= Math.min(25, fillerTotal * 3);
+  score -= Math.min(20, conflicts.length * 10);
+  score -= Math.min(15, vagueTotal * 2);
+  if (chars > 2000) score -= 10; else if (chars > 1000) score -= 5;
+  if (score < 5) score = 5;
+  var grade = score >= 90 ? "精瘦鸡" : score >= 75 ? "标准身材" : score >= 55 ? "微胖提示词" : score >= 35 ? "臃肿大鹅" : "提示词肥宅快乐桶";
+  var findings = [];
+  if (dupLines) findings.push("重复行 " + dupLines + " 行：同一句话说两遍，AI 不会因此更听话，只会更贵。");
+  if (fillerTotal) findings.push("填充废话 " + fillerTotal + " 处（" + fillerHits.slice(0, 5).join("、") + "）：删掉不影响意思，影响心情。");
+  conflicts.forEach(function (c) { findings.push("自相矛盾：" + c + "。"); });
+  if (vagueTotal >= 3) findings.push("模糊词 " + vagueTotal + " 处（适当/合理/尽量……）：你随口一说，它自由发挥。");
+  if (chars > 2000) findings.push("全文 " + chars + " 字：先问自己，后半段你自己还看吗？");
+  if (!findings.length) findings.push("没查出明显赘肉。这提示词身材管理可以，本鸡挑不出刺。");
+  return { empty: false, chars: chars, tokens: tokens, dupLines: dupLines, saved: saved,
+           fillerTotal: fillerTotal, vagueTotal: vagueTotal, conflicts: conflicts,
+           score: score, grade: grade, findings: findings, slim: slim };
+}
+// ===LOGIC_END===
+
+var EXAMPLE = "请注意，你是一个非常重要的助手。\n请确保回答简洁。\n请确保回答简洁。\n务必详细展开每一个细节，一定要面面俱到。\n需要注意的是，语气要正式。\n同时尽量口语化、幽默一点，适当加入一些相关内容等等。\n请注意，不要解释。\n最后请解释一下你的理由。\n综上所述，请确保回答简洁。";
+var last = null;
+function $(id) { return document.getElementById(id); }
+function copyText(t, tip) {
+  function done() { $("copyTip").textContent = tip; }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(t).then(done, function () { fallback(); });
+  } else fallback();
+  function fallback() {
+    var ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta);
+    ta.select(); try { document.execCommand("copy"); done(); } catch (e) { $("copyTip").textContent = "复制失败，长按手动选吧。"; }
+    document.body.removeChild(ta);
+  }
+}
+$("exampleBtn").addEventListener("click", function () { $("input").value = EXAMPLE; });
+$("clearBtn").addEventListener("click", function () {
+  $("input").value = ""; $("result").style.display = "none"; last = null;
+});
+$("analyzeBtn").addEventListener("click", function () {
+  var r = analyze($("input").value);
+  if (r.empty) { $("input").placeholder = "先贴点东西进来，空秤称不出胖瘦。"; $("input").focus(); return; }
+  last = r;
+  $("grade").textContent = r.grade;
+  $("scoreLine").textContent = "身材分 " + r.score + " / 100";
+  $("stChars").textContent = r.chars;
+  $("stTokens").textContent = "≈" + r.tokens;
+  $("stDup").textContent = r.dupLines;
+  $("stSaved").textContent = r.saved;
+  $("findings").innerHTML = r.findings.map(function (f) {
+    return "<li>" + f.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</li>";
+  }).join("");
+  $("slim").textContent = r.slim;
+  $("copyTip").textContent = "";
+  $("result").style.display = "block";
+  $("result").scrollIntoView({ behavior: "smooth" });
+});
+$("copySlimBtn").addEventListener("click", function () { if (last) copyText(last.slim, "瘦身版已复制，拿去喂 AI。"); });
+$("copyReportBtn").addEventListener("click", function () {
+  if (!last) return;
+  copyText("【鸡哥提示词减肥诊所】评级：" + last.grade + "（" + last.score + "/100），全文 " + last.chars +
+    " 字，重复行 " + last.dupLines + "，填充废话 " + last.fillerTotal + " 处，瘦身可省 " + last.saved +
+    " 字。https://ikun-jige.github.io/jige-prompt-diet/", "战报已复制，去晒你的胖提示词。");
+});
+</script>
+</body>
+</html>
